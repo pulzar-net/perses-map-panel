@@ -22,6 +22,7 @@ spec:
 - Positions come from the series labels `latitude` and `longitude`, or the labels named by `latitudeLabel` and `longitudeLabel`. A series without them is left off the map.
 - `thresholds` color a point by the highest step its value reaches; `format` is the unit and decimals in the tooltip.
 - `styleUrl` is any MapLibre style. Unset is Carto's free basemap (no token), light or dark with the dashboard.
+- On a phone, one finger scrolls the page past the map and two move it; a tap on a point shows its value, as hovering does with a mouse.
 
 The [Pulzr Net datasource](https://github.com/pulzar-net/perses-pulzr-datasource) labels each device's series with its position when a field query has `groupBy: device` and `positions: true`.
 

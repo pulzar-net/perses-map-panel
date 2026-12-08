@@ -2,7 +2,7 @@ import { Box, useTheme } from '@mui/material';
 import { formatValue } from '@perses-dev/components';
 import type { FeatureCollection } from 'geojson';
 import type * as MapLibre from 'maplibre-gl';
-import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import type { GeoJSONSource, MapLayerMouseEvent, Map as MapLibreMap } from 'maplibre-gl';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ReactElement } from 'react';
@@ -14,6 +14,10 @@ import type { PulzrMapPanelProps } from './pulzr-map-panel-types';
 const LIGHT_STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 const DARK_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
 const SOURCE = 'points';
+
+/** A screen read by touch alone (a phone): nothing hovers, and a drag is the page's scroll. */
+const touchOnly = (): boolean =>
+  typeof window !== 'undefined' && window.matchMedia?.('(hover: none) and (pointer: coarse)').matches === true;
 
 // MapLibre is most of this plugin's size, so it is fetched when a map is first
 // drawn: a dashboard without one never loads it.
@@ -62,7 +66,13 @@ export function PulzrMapPanelComponent({ queryResults, spec }: PulzrMapPanelProp
     let cancelled = false;
     void loadMapLibre().then(({ Map: MapLibreGl, Popup }) => {
       if (cancelled || !container.current) return;
-      const map = new MapLibreGl({ container: container.current, style, attributionControl: { compact: true } });
+      const map = new MapLibreGl({
+        container: container.current,
+        style,
+        attributionControl: { compact: true },
+        // On a phone one finger scrolls the page past the map; two move it.
+        cooperativeGestures: touchOnly(),
+      });
       const popup = new Popup({ closeButton: false, closeOnClick: false });
       created = map;
       map.on('load', () => {
@@ -78,7 +88,7 @@ export function PulzrMapPanelComponent({ queryResults, spec }: PulzrMapPanelProp
             'circle-stroke-color': stroke,
           },
         });
-        map.on('mouseenter', SOURCE, (event) => {
+        const show = (event: MapLayerMouseEvent): void => {
           const feature = event.features?.[0];
           if (!feature || feature.geometry.type !== 'Point') return;
           map.getCanvas().style.cursor = 'pointer';
@@ -86,6 +96,12 @@ export function PulzrMapPanelComponent({ queryResults, spec }: PulzrMapPanelProp
             .setLngLat(feature.geometry.coordinates as [number, number])
             .setText(`${feature.properties.name}: ${feature.properties.label}`)
             .addTo(map);
+        };
+        map.on('mouseenter', SOURCE, show);
+        // Touch has no hover: a tap on a point reads it, a tap beside it puts it away.
+        map.on('click', SOURCE, show);
+        map.on('click', (event) => {
+          if (map.queryRenderedFeatures(event.point, { layers: [SOURCE] }).length === 0) popup.remove();
         });
         map.on('mouseleave', SOURCE, () => {
           map.getCanvas().style.cursor = '';
