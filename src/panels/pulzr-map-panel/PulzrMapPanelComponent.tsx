@@ -117,11 +117,18 @@ export function PulzrMapPanelComponent({ queryResults, spec }: PulzrMapPanelProp
     };
   }, [style, spec.radius, stroke]);
 
+  // Fitted to the points when they first show and when they move, not on
+  // every answer: a refresh brings the same places with new values, and
+  // fitting again threw away wherever the map had been panned or zoomed to.
+  const fitted = useRef<{ map: MapLibreMap; bounds: string } | null>(null);
   useEffect(() => {
     if (!map) return;
     (map.getSource(SOURCE) as GeoJSONSource | undefined)?.setData(features);
     const bounds = boundsOf(points);
-    if (bounds) map.fitBounds(bounds, { padding: 40, maxZoom: 17, duration: 0 });
+    const key = JSON.stringify(bounds);
+    if (!bounds || (fitted.current?.map === map && fitted.current.bounds === key)) return;
+    fitted.current = { map, bounds: key };
+    map.fitBounds(bounds, { padding: 40, maxZoom: 17, duration: 0 });
   }, [map, features, points]);
 
   return <Box ref={container} sx={{ width: '100%', height: '100%' }} />;
